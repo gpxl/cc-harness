@@ -50,7 +50,7 @@ Config-driven dev workflow agents for Claude Code. This repo contains markdown a
 | deploy_model | discrete |
 | pr_merge_strategy | squash |
 | auto_merge_labels | `agent/auto` (default), `agent/review` — both merged by an agent, but **the command depends on what the PR touches**: a PR changing `rules/`, `agents/`, `scripts/`, `hooks/`, `templates/`, `codex/`, any `CLAUDE.md`, `.github/`, `install.sh`, `uninstall.sh`, or a merge-gate or policy path merges via `scripts/trusted-pr-merge.sh` (which requires the review acknowledgement); everything else via `gh pr merge <PR> --squash --delete-branch`. See § Merge policy for the table. **Never `--auto`** (no required status check to wait on) |
-| human_merge_labels | `human/hold` — never auto-merges. Repo settings, branch protection, `.github/`, or anything needing a person. The legacy pr-monitor treats an **unlabelled PR as this**; `scripts/trusted-pr-merge.sh` can allow an ordinary unlabelled PR only after host-side author/path classification and revalidation. |
+| human_merge_labels | `human/hold` — never auto-merges. Repo settings, branch protection, `.github/`, or anything needing a person. Treat an **unlabelled PR as this** in the merge step; `scripts/trusted-pr-merge.sh` can allow an ordinary unlabelled PR only after host-side author/path classification and revalidation. |
 | pr_review_gate | (none) |
 | ci | none — no server-side CI; the gate is the repo's selftests run locally |
 | release_merge_strategy | squash |

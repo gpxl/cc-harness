@@ -53,6 +53,5 @@ Purpose: "This review feeds into the PR comment — be concise, actionable, and 
 | test-writer | Code-quality reported specific gaps — write tests for listed behaviors only |
 | release | Evaluate and execute release — output is the release itself or a no-release reason |
 | commit | Stage and commit changes — output is commit SHA or failure details |
-| pr-monitor | Watch CI and merge on green — output is merge confirmation or failure report |
 | content (custom) | Draft content from session — output goes through writer agent for voice matching |
 | writer (custom) | Produce voice-matched draft — output is the final publishable text |

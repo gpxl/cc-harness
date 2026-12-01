@@ -64,7 +64,7 @@ feature branches accumulate:
 
 | Trigger | Mechanism | Scope |
 |---|---|---|
-| `pr-monitor` reports `MERGED` | `pr-monitor` post-merge cleanup step | The just-merged branch and (if running inside one) the orchestrator's worktree |
+| Orchestrator merges the PR | `agent-enforcement.md` § Branch cleanup on merge + `worktree-reap.sh --apply` | The just-merged branch and (if running inside one) the orchestrator's worktree |
 | Manual / scheduled | `scripts/cleanup-stale-git-state.sh` | All stale worktrees and merged local branches in the repo |
 
 The manual script is idempotent and refuses to touch the current checkout's working tree,

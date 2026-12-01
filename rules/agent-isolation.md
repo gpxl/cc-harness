@@ -17,9 +17,9 @@ Concurrent Claude sessions / scheduled routines / orchestrator skills sharing on
 | Ambient interactive Claude Code session the user is driving | **No** — user expects edits in their own checkout |
 | Read-only pipelines (standup, observe-only audits, `bd` queries, `git log`, `gh pr view`) | **No** |
 | Release agent (tags on `main`, runs after merge) | **No** — must run in main checkout |
-| Commit / code-quality / test-writer / pr-monitor | **Inherit** the orchestrator's CWD; do not create their own |
+| Commit / code-quality / test-writer | **Inherit** the orchestrator's CWD; do not create their own |
 
-**The unit of isolation is the pipeline**, not the agent call: one worktree wraps the whole orchestrator → code-quality → commit → pr-monitor chain, because code-quality must see the diff the orchestrator wrote and commit must commit that same diff. Do **not** use the `Agent` tool's built-in `isolation: "worktree"` flag for pipelines — it isolates a single sub-agent call and would nest under the orchestrator's worktree.
+**The unit of isolation is the pipeline**, not the agent call: one worktree wraps the whole orchestrator → code-quality → commit chain, because code-quality must see the diff the orchestrator wrote and commit must commit that same diff. Do **not** use the `Agent` tool's built-in `isolation: "worktree"` flag for pipelines — it isolates a single sub-agent call and would nest under the orchestrator's worktree.
 
 ## Before you claim work, check nobody else has
 
@@ -93,7 +93,7 @@ git worktree add -b "$BRANCH" "$WT_PATH" origin/main
 cd "$WT_PATH"
 trap 'cd "$REPO_ROOT" && git worktree remove --force "$WT_PATH" 2>/dev/null || true' EXIT
 
-# ... edit files, invoke code-quality agent, invoke commit agent, invoke pr-monitor ...
+# ... edit files, invoke code-quality agent, invoke commit agent, merge ...
 
 # --- 4. Cleanup (also runs via trap on any exit path) ---
 cd "$REPO_ROOT"
@@ -150,7 +150,7 @@ Worktree-awareness of the globally-shared agents in `~/.claude/agents/` (this ta
 |-------|----------|
 | `commit` | Detects worktree by comparing `git rev-parse --git-dir` to `--git-common-dir` (equal in main checkout, different in a worktree). In a worktree: commit on current HEAD, never `git checkout`. In main checkout: existing behavior (branch off `main` or stay on feature branch). |
 | `release` | **Refuses** to run in a worktree (`RELEASE RESULT: FAIL`). Must be invoked from the main checkout, which already has `main` checked out. |
-| `code-quality`, `test-writer`, `pr-monitor`, `verification` | CWD-inheriting, no worktree logic. They work wherever their caller places them. |
+| `code-quality`, `test-writer`, `verification` | CWD-inheriting, no worktree logic. They work wherever their caller places them. |
 
 ## Per-project opt-in
 
