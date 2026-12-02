@@ -29,7 +29,6 @@ The Claude agents form a development pipeline:
 | **code-quality** | Checks changed code for test quality, coverage, and lint problems. |
 | **test-writer** | Adds behavioral tests for gaps found by code-quality. |
 | **commit** | Consumes the recorded checks, creates the commit, pushes the branch, and opens the PR. |
-| **pr-monitor** | Watches CI where CI exists, and merges only when the project's branch and label rules allow it. |
 | **release** | Audits documentation, updates versions and changelogs, tags, and creates GitHub Releases. |
 | **verification** | Tries to break the finished change before it is reported done. |
 
@@ -92,7 +91,7 @@ change
   → code-quality → test-writer when needed
   → full verify, once for this working tree
   → commit → push → pull request
-  → pr-monitor when the project has CI
+  → built-in Auto-fix / /steward watch CI when the project has CI; the orchestrator merges
   → release when the project has a version strategy
 
 non-trivial work
