@@ -40,7 +40,7 @@ The lint+test+build triple runs **once** across this whole chain, recorded and t
 | 1 | code-quality | **Yes** for source files matching `quality_gate_pattern`; **never** when that key is `(none)` — see Exemptions |
 | 2 | test-writer | Only if code-quality reports FAIL |
 | 3 | commit | **Always** — handles staging, committing, pushing, and PR creation |
-| 4 | CI watching | Only when the project **has** CI. Use the platform's Auto-fix (desktop `ccd_pr` `get_status` / `bind_pr` / `set_monitor`) or `/steward`: they watch CI, conflicts and review comments and **never merge**. If Agent Config `ci` is `none`, skip it — there are no checks to watch; the orchestrator merges on the recorded verify. Merging is always an explicit orchestrator step and **carries the branch-cleanup duty** — see Branch cleanup below. `agents/pr-monitor.md` is a retired stub |
+| 4 | CI watching | Only when the project **has** CI. Use the platform's Auto-fix (desktop `ccd_pr` `get_status` / `bind_pr` / `set_monitor`) or `/steward`: they watch CI, conflicts and review comments and **never merge**. If Agent Config `ci` is `none`, skip it — there are no checks to watch; the orchestrator merges on the recorded verify. Merging is always an explicit orchestrator step: it checks § Merge preconditions (including a fresh verify after any Auto-fix push) and **carries the branch-cleanup duty** — see Branch cleanup below. `agents/pr-monitor.md` is a retired stub |
 | 5 | release | After merge to main, and only if `version_strategy` is not `(none)` |
 
 ### Exemptions
@@ -60,6 +60,20 @@ The orchestrator runs `verify_cmd` (or the fallback triple) once, redirect-to-fi
 The **commit agent** (step 3) is **never exempt** — even doc-only changes must use the commit agent, not manual git commands.
 
 Manual `git commit` bypasses quality gates (coverage, lint, test quality Q1-Q8) that the agent pipeline enforces.
+
+### Merge preconditions (the merger checks all of them)
+
+The retired `pr-monitor` enforced these before merging; they now belong to whoever merges. Merge only when every row holds **at the PR's current head**:
+
+| Condition | Required when |
+|---|---|
+| Base is the integration branch, head matches `branch_pattern`, PR is open | always |
+| Every check green (`gh pr checks <PR>`; none pending or failing) | Agent Config `ci` ≠ `none` |
+| The recorded `VERIFY RESULT: PASS` has the same `tree=` as the head (re-stamp, `pipeline-contract.md`) | `ci` is `none` — "merge on the recorded verify" means only this case |
+| PR carries a label from `auto_merge_labels`; `human/hold` or no label → do not merge | `auto_merge_labels` is set |
+| Merge command the project's merge policy names for the changed paths (never `--auto` unless the project says so) | always |
+
+**Auto-fix and `/steward` may push to the PR head.** Those commits are platform-made, not the commit agent's, and they invalidate every earlier record: after one lands, re-stamp, run the project's verify again on the new head, and re-run branch-completion review when its risk trigger fires, before merging. A `tree=` that no longer matches means the record is stale, not green.
 
 ### Branch cleanup on merge
 

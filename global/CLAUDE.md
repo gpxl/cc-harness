@@ -132,7 +132,7 @@ Before creating, renaming, pushing, or opening a pull request in **every** proje
 | **TRIGGER** | Any user request to "commit", "push", "save", "ship it", "yes" (to commit prompt) |
 | **EXCEPTION** | Projects without Agent Config in CLAUDE.md use standard git workflow |
 | **GATE ONCE** | lint+test+build runs once per working tree; later steps consume the recorded `VERIFY RESULT:` / `CODE QUALITY RESULT:` line instead of re-running (`pipeline-contract.md`) |
-| **CI watching** | Built-in Auto-fix / `/steward` (never merge); skipped when Agent Config `ci` is `none`. Merging is the orchestrator's explicit step on the recorded verify, and it deletes the merged branch (`agent-enforcement.md` § Branch cleanup on merge); `agents/pr-monitor.md` is a retired stub. `release` likewise skipped when `version_strategy` is `(none)` |
+| **CI watching** | Built-in Auto-fix / `/steward` (never merge); skipped when Agent Config `ci` is `none`. Merging is the orchestrator's explicit step under `agent-enforcement.md` § Merge preconditions (green CI at the current head when `ci` ≠ `none`; recorded verify only when `ci` is `none`; fresh verify after any Auto-fix push), and it deletes the merged branch (`agent-enforcement.md` § Branch cleanup on merge); `agents/pr-monitor.md` is a retired stub. `release` likewise skipped when `version_strategy` is `(none)` |
 
 ### Parallel Agent Runs (CRITICAL)
 

@@ -17,7 +17,7 @@ You no longer watch CI, fix failures or merge. Reply with the text below and sto
 | Old job | Now |
 |---|---|
 | Watch CI, conflicts, review comments | Platform built-in: Auto-fix on the PR (desktop `ccd_pr` tools: `get_status`, `bind_pr`, `set_monitor`) or `/steward`. Neither merges. Never poll CI by hand. |
-| Merge | Explicit orchestrator step, by the project's merge policy: `scripts/trusted-pr-merge.sh ... --merge` for paths that change a check or its policy, else `gh pr merge <PR> --squash --delete-branch`. Never `--auto`. |
+| Merge | Explicit orchestrator step after `agent-enforcement.md` § Merge preconditions (green CI, label, fresh verify after Auto-fix pushes), by the project's merge policy: `scripts/trusted-pr-merge.sh ... --merge` for paths that change a check or its policy, else `gh pr merge <PR> --squash --delete-branch`. Never `--auto`. |
 | Branch cleanup after merge | Whoever merges: `agent-enforcement.md` § Branch cleanup on merge. Then `~/.claude/scripts/worktree-reap.sh --apply`. |
 
 Output exactly:
