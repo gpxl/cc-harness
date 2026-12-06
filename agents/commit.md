@@ -51,7 +51,7 @@ these, and they bind exactly as if loaded:
 ## Worktree policy
 
 You may be invoked from either the repo's **main checkout** or an
-**orchestrator-provisioned worktree** (see `agent-isolation.md`). Detect
+**orchestrator-provisioned worktree** (see `~/.claude/rules/agent-isolation.md`). Detect
 which by comparing the per-worktree `git-dir` with the shared `git-common-dir`:
 
 ```bash
@@ -113,7 +113,7 @@ fi
 # resolves to the fork, and the client's terms file and allowed domains are never loaded.
 ```
 
-In client mode (`rules/client-handoff.md`) everything this agent publishes is the client's to keep,
+In client mode (`~/.claude/rules/client-handoff.md`) everything this agent publishes is the client's to keep,
 so no harness output may reach it:
 
 - **Commit messages, the PR title and the PR body carry none of:** a `REVIEW ACK:` line or any
@@ -324,7 +324,7 @@ When in doubt, treat the record as stale and re-run.
 line you found and proceed to Step 6.
 
 **If it is absent, FAIL, or stale:** run the verify **once**, capturing the exit
-code without a pipe (`verification-integrity.md`):
+code without a pipe (`~/.claude/rules/verification-integrity.md`):
 
 ```bash
 # Use verify_cmd if Agent Config has it; otherwise the three-command fallback.
@@ -499,6 +499,8 @@ EOF
 
 **PR title rules:**
 - If single commit: use the commit message as the PR title.
+- Where these differ from the title convention of recent merged PRs (§ Context you start
+  without), the recent-merged-PR convention wins.
 - If multiple commits: write a short summary (max 70 chars).
 - **Bead id in the title (repos with `.beads/`).** Resolve the tracker issue(s) this PR
   resolves — from the branch name, the commit messages, the conversation, or
