@@ -63,7 +63,7 @@ capability does not apply, such as `build_cmd | (none)` for a project with no bu
 | `lint_fix_cmd` | Auto-fix lint issues | `ruff check --fix src/`, `(none)` |
 | `build_cmd` | Build/compile step | `pnpm build`, `(none)` |
 | `verify_cmd` | Optional command that runs lint+test+build. When present, it is the verify. The gate runs it once per working tree; later steps consume the recorded `VERIFY RESULT:` line instead of running the three checks again. See `rules/pipeline-contract.md`. | `pnpm verify`, `make check`, `(none)` |
-| `ci` | Whether CI runs checks on PRs. `none` skips pr-monitor because there are no checks to poll; the orchestrator merges from the recorded local verify instead. | `github-actions`, `none` |
+| `ci` | Whether CI runs checks on PRs. `none` skips built-in CI watching (Auto-fix / `/steward`) because there are no checks; the orchestrator merges from the recorded local verify instead. | `github-actions`, `none` |
 | `test_pattern` | Map source files to test files | `src/foo.ts -> tests/foo.test.ts` |
 | `test_framework` | Which test framework | `pytest`, `jest + react-testing-library`, `vitest` |
 | `test_fixtures` | Available shared fixtures/helpers | `conftest.py: fixture1, fixture2`, `(none)` |
