@@ -128,7 +128,7 @@ ordering:
 ### Evidence and rationale moved out of the rule (2026-12-06, cch-zrs)
 
 The rule loads on every source-tree edit, so its measurements and history now live here; the rule
-keeps the triggers, the procedure and the refusals. Text below is moved verbatim unless noted.
+keeps the triggers, the procedure and the refusals. Text below is moved verbatim, except the Stage 2 measurement, NO-GO loop and cost-and-ordering bullets, which are condensed.
 
 #### Why the trigger must be machine-checked
 

@@ -45,7 +45,7 @@ Always consult documentation index and project files rather than relying on trai
 |vendor-state.sh: SessionStart hook — when a vendor is disabled, states it and the primary route up front, so the state is already in context; silent when all are enabled or the config is unreadable
 
 [Beads]|binary: bd (in PATH) — see Task Management below
-|session-start: a SessionStart hook runs `bd prime` when .beads/ exists (Claude Code); run it yourself only when its output is absent from context (e.g. native Codex, which has no hook)
+|session-start: run `bd prime` when .beads/ exists, unless its output is already in context (a SessionStart hook from `bd setup claude` runs it in Claude Code; native Codex has no hook)
 |persistence: bd close writes immediately — no flush at session end (`bd sync` no longer exists; bd backup for snapshots, bd export for JSONL migration)
 
 [Skills]|root: ~/.claude/skills/ (SKILL.md format; legacy commands/ migrated to skills/)
@@ -96,7 +96,7 @@ Before creating, renaming, pushing, or opening a pull request in **every** proje
 
 | Phase | Action |
 |-------|--------|
-| Session start | `bd prime` output present (SessionStart hook); run it yourself only if absent |
+| Session start | Run `bd prime` if `.beads/` exists and its output is not already in context |
 | Plan | `bd create` issue BEFORE writing code — with `--acceptance="<what done means>"` whenever the work will reach branch-completion review, because that text is the reviewer's scope boundary and `review-round.sh` refuses to dispatch without it |
 | Claim | `bd update <id> --status=in_progress` when starting |
 | **Branch** | **If on `main`/`master`/`trunk`/`develop`, create a feature branch that follows the repository's current naming convention off `origin/<integration>` BEFORE first edit (for example, `git checkout -b feat/WEB-2823-<desc> origin/main`). Never commit on the integration branch. See `branch-discipline.md`.** |
