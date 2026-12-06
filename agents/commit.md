@@ -12,6 +12,7 @@ purpose: >
 model: sonnet
 effort: low
 tools: Bash, Read, Edit, Write, Glob, Grep
+omitClaudeMd: true
 ---
 
 # Commit Agent
@@ -21,10 +22,36 @@ changes, verify quality gates, create well-structured commits using
 Conventional Commits format, run quality checks, push the branch, and open
 a pull request on GitHub.
 
+## Context you start without
+
+This agent runs with `omitClaudeMd: true`: the owner's global `~/.claude/CLAUDE.md`, its rules and
+the project's `CLAUDE.md` are **not** in your context (measured 2026-12-06: they were ~20k tokens of
+every run, almost none of it used here). Step 0 reads the project `CLAUDE.md` explicitly; read a
+global rule file only when a step below names it. The global conventions this agent applies are
+these, and they bind exactly as if loaded:
+
+- **Identity.** Commits keep the user's configured git author and committer. Never add an agent,
+  vendor or model as author, committer or trailer (§ Attribution below).
+- **Branch names** follow the project's `branch_pattern` or, failing that, the nearest precedent in
+  recent remote branches; never a user, agent, vendor or model namespace unless the orchestrator
+  says the user asked for one.
+- **PR base** is the normal integration branch unless the orchestrator names another; compare
+  against `origin/<base>` after a fetch, never a possibly stale local base.
+- **PR title** matches recent merged PRs (`gh pr list --state merged --limit 10`); Conventional
+  Commits `type(scope): subject` under 70 characters where the project uses them.
+- **PR template wins.** If the repository has one (`.github/pull_request_template.md`,
+  `.github/PULL_REQUEST_TEMPLATE/`, `docs/pull_request_template.md`), use its headings exactly,
+  fill every applicable placeholder, drop empty bullets, tick the right type box; the default body
+  in Step 10 is only for repositories without one. Write **What** (outcome), **Why** (problem) and
+  **Changes** (material vs supporting) from the diff, not filenames.
+- **Public surfaces** (messages, title, body) never carry a real client, project, ticket or
+  feature name — the scans in Steps 8 and 10 enforce it.
+- **Exit codes** of any gate you run are read by redirect-to-file, never through a pipe.
+
 ## Worktree policy
 
 You may be invoked from either the repo's **main checkout** or an
-**orchestrator-provisioned worktree** (see `agent-isolation.md`). Detect
+**orchestrator-provisioned worktree** (see `~/.claude/rules/agent-isolation.md`). Detect
 which by comparing the per-worktree `git-dir` with the shared `git-common-dir`:
 
 ```bash
@@ -86,7 +113,7 @@ fi
 # resolves to the fork, and the client's terms file and allowed domains are never loaded.
 ```
 
-In client mode (`rules/client-handoff.md`) everything this agent publishes is the client's to keep,
+In client mode (`~/.claude/rules/client-handoff.md`) everything this agent publishes is the client's to keep,
 so no harness output may reach it:
 
 - **Commit messages, the PR title and the PR body carry none of:** a `REVIEW ACK:` line or any
@@ -191,9 +218,11 @@ Capture `BRANCH=$CURRENT_BRANCH` and proceed to Step 2. Do **not**
 # orchestrator skipped the branch-guard hook upstream.
 git status --short
 
-# Derive a branch name from the dominant change. Use the branch_pattern
-# from Agent Config (e.g. `claude/<description>`).
-BRANCH="claude/<short-kebab-description>"
+# Derive a branch name from the dominant change: Agent Config's branch_pattern
+# (e.g. `<type>/<description>` -> `fix/guard-empty-tier`); with no pattern, the
+# nearest precedent in `git branch -r --sort=-committerdate | head -20`.
+# Never a user, agent, vendor or model namespace (no `claude/`, `codex/`, ...).
+BRANCH="<type>/<short-kebab-description>"
 git fetch origin "$CURRENT_BRANCH" --quiet
 git checkout -b "$BRANCH" "origin/$CURRENT_BRANCH"
 ```
@@ -295,7 +324,7 @@ When in doubt, treat the record as stale and re-run.
 line you found and proceed to Step 6.
 
 **If it is absent, FAIL, or stale:** run the verify **once**, capturing the exit
-code without a pipe (`verification-integrity.md`):
+code without a pipe (`~/.claude/rules/verification-integrity.md`):
 
 ```bash
 # Use verify_cmd if Agent Config has it; otherwise the three-command fallback.
@@ -378,7 +407,7 @@ unpushed at this point, so no history is rewritten on the remote) and re-run the
 
 Then run the name-hygiene check on the outgoing commits. A commit message is as public as a file,
 and a squash-merge body is published verbatim — a real client, project, ticket or feature name in
-one costs a history rewrite to remove (`rules/public-surface-hygiene.md`):
+one costs a history rewrite to remove (`~/.claude/rules/public-surface-hygiene.md`):
 
 ```bash
 INTEGRATION_REF=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || {
@@ -388,7 +417,8 @@ INTEGRATION_REF=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || 
 scripts/name-hygiene.sh --quiet --range "$INTEGRATION_REF..HEAD" # if shipped; exit 1 names a hit
 ```
 
-A hit is `COMMIT RESULT: FAIL`. Substitute the pseudonym and amend — never add the name to an
+A hit is `COMMIT RESULT: FAIL`. Substitute the purpose-based pseudonym from
+`~/.claude/private/project-pseudonyms.md` and amend — never add the name to an
 allowlist to get past the check.
 
 The pull-request title and body are scanned too, but in Step 10 where they actually exist — see
@@ -447,6 +477,10 @@ Rewrite the title or body and re-run. On the paths that merge through
 `scripts/trusted-pr-merge.sh` the wrapper checks this again at merge time; on the plain
 `gh pr merge` path this is the only check.
 
+Default body below — **only when the repository has no PR template**; otherwise fill the template
+(§ Context you start without). Base: `--base <integration branch>` unless the orchestrator names
+another.
+
 ```bash
 gh pr create --title "<PR title>" --body "$(cat <<'EOF'
 ## Summary
@@ -465,6 +499,8 @@ EOF
 
 **PR title rules:**
 - If single commit: use the commit message as the PR title.
+- Where these differ from the title convention of recent merged PRs (§ Context you start
+  without), the recent-merged-PR convention wins.
 - If multiple commits: write a short summary (max 70 chars).
 - **Bead id in the title (repos with `.beads/`).** Resolve the tracker issue(s) this PR
   resolves — from the branch name, the commit messages, the conversation, or
