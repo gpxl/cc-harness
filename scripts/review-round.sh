@@ -13,7 +13,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/review-round.sh <base> [--bead <id>] [--evidence-file <path>] [--self-check] [--scope-changed "<words>"] [--acceptance-reworded "<words>"] [--user-approved "<words>"] [--consolidated "<words>"] [--dry-run] [--selftest]' >&2
+  printf '%s\n' 'Usage: scripts/review-round.sh <base> [--bead <id>] [--evidence-file <path>] [--evidence-note <path>] [--self-check] [--scope-changed "<words>"] [--acceptance-reworded "<words>"] [--user-approved "<words>"] [--consolidated "<words>"] [--dry-run] [--selftest]' >&2
   printf '%s\n' '       scripts/review-round.sh --collect <job-id> [--round <k>]' >&2
   printf '%s\n' '       scripts/review-round.sh --adopt <round> <job-id>' >&2
 }
@@ -31,6 +31,7 @@ collect_round=''
 adopt_round=''
 adopt_job=''
 evidence_file=''
+evidence_note=''
 scope_changed=''
 acceptance_reworded=''
 self_check=false
@@ -63,6 +64,7 @@ case "$1" in
       case "$1" in
         --bead) [ "$#" -ge 2 ] || { usage; exit 2; }; bead=$2; shift 2 ;;
         --evidence-file) [ "$#" -ge 2 ] || { usage; exit 2; }; evidence_file=$2; shift 2 ;;
+        --evidence-note) [ "$#" -ge 2 ] || { usage; exit 2; }; evidence_note=$2; shift 2 ;;
         --scope-changed) [ "$#" -ge 2 ] || { usage; exit 2; }; scope_changed=$2; shift 2 ;;
         --acceptance-reworded) [ "$#" -ge 2 ] || { usage; exit 2; }; acceptance_reworded=$2; shift 2 ;;
         --user-approved) [ "$#" -ge 2 ] || { usage; exit 2; }; user_approved=$2; shift 2 ;;
@@ -83,6 +85,14 @@ esac
 
 if [ "$selftest" = true ]; then
   exec bash "$script_dir/review-round-selftest.sh"
+fi
+
+# An evidence note the author named but that cannot be read is refused before anything is
+# written: dispatching without it would send the reviewer a prompt that silently lacks the
+# evidence the author meant it to see (cch-8rc).
+if [ -n "$evidence_note" ] && { [ ! -f "$evidence_note" ] || [ ! -r "$evidence_note" ]; }; then
+  printf 'review-round: --evidence-note %s does not exist or is not a readable file\n' "$evidence_note" >&2
+  exit 2
 fi
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
@@ -271,6 +281,58 @@ evidence_records() {  # -> recorded gate lines, each marked fresh or stale again
   done <<EOF
 $records
 EOF
+}
+
+# Non-gate evidence (probe transcripts, manual checks) the author wants the reviewer to see.
+# --evidence-file deliberately forwards only gate lines, so before this nothing else could reach
+# the prompt except a prior round's Dispositions: line (cch-8rc). It is labelled as an AUTHOR
+# CLAIM, never as gate evidence, and bounded so a pasted log cannot crowd out the diff.
+evidence_note_max_bytes=${REVIEW_ROUND_EVIDENCE_NOTE_MAX_BYTES:-12000}
+case "$evidence_note_max_bytes" in
+  ''|*[!0-9]*) printf '%s\n' 'review-round: REVIEW_ROUND_EVIDENCE_NOTE_MAX_BYTES must be a positive integer' >&2; exit 2 ;;
+esac
+evidence_note_block() {  # -> the labelled author-claims section, empty when no note was given
+  [ -n "$evidence_note" ] || return 0
+  local size body
+  size=$(wc -c < "$evidence_note" | tr -d '[:space:]')
+  body=$(head -c "$evidence_note_max_bytes" "$evidence_note" | LC_ALL=C tr -d '\000')
+  printf '%s\n' 'Author-supplied evidence notes — AUTHOR CLAIMS, NOT GATE-VERIFIED. No gate produced or checked'
+  printf '%s\n' 'anything below; it is what the author says they observed (probe transcripts, manual checks).'
+  printf '%s\n' 'Spot-check at least one claim against the diff or by re-running the probe rather than trusting'
+  printf '%s\n' 'it, and treat a claim you could not check as unverified, not as evidence:'
+  printf '%s\n' '--- begin author evidence note ---'
+  printf '%s\n' "$body"
+  if [ "$size" -gt "$evidence_note_max_bytes" ]; then
+    printf '[TRUNCATED: the note is %s bytes; only the first %s were included — the rest was not shown to you]\n' \
+      "$size" "$evidence_note_max_bytes"
+  fi
+  printf '%s\n' '--- end author evidence note ---'
+}
+
+# A prior round's findings file is the continuity mechanism between rounds, and its Dispositions:
+# stub is the only place the author's answers to those findings travel — collect writes it empty
+# and nothing else prompts anyone to fill it (cch-8rc: two NO-GO rounds re-raised findings whose
+# evidence existed but never reached the reviewer). Warn, don't refuse.
+dispositions_filled() {  # dispositions_filled <findings-file> -> 0 when any disposition is recorded
+  awk '
+    /^[[:space:]]*Dispositions?:[[:space:]]*[^[:space:]]/ { found = 1 }
+    header && /[^[:space:]]/ { found = 1 }
+    /^[[:space:]]*Dispositions:[[:space:]]*$/ { header = 1 }
+    END { exit found ? 0 : 1 }
+  ' "$1" 2>/dev/null
+}
+warn_empty_dispositions() {
+  [ "$self_check" = false ] && [ "${round:-0}" -ge 2 ] || return 0
+  local prior file
+  for ((prior = 1; prior < round; prior++)); do
+    file="$state_dir/$slug-r$prior-findings.md"
+    [ -f "$file" ] || continue
+    dispositions_filled "$file" && continue
+    printf 'review-round: warning — %s has an empty or missing Dispositions: line, so round %s will not see\n' "$file" "$round" >&2
+    printf '%s\n' '  how each of its findings was handled. Fill it before dispatching, one entry per finding:' >&2
+    printf '%s\n' '  `Dispositions: 1 FIX <sha>; 2 BEAD <id>; 3 UNVERIFIED <reason>` (or one line per finding below it),' >&2
+    printf '%s\n' '  and pass non-gate proof (probe transcripts) with --evidence-note <path>.' >&2
+  done
 }
 
 read_round() {
@@ -847,8 +909,10 @@ if [ "$dry_run" = false ]; then
     exit 3
   fi
   prepare_round
+  warn_empty_dispositions
 else
   prepare_round
+  warn_empty_dispositions
   # `previous` is zeroed by an accepted scope change, so it is what the counter WOULD become, not
   # what is on disk. An inspector whose only job is to report state without changing it must not
   # state the state wrongly.
@@ -956,6 +1020,7 @@ Nothing here tells you which defects the author already hunted, so assume none w
 fi
 
 records=$(evidence_records)
+evidence_note_section=$(evidence_note_block)
 if [ -n "$records" ]; then
   evidence_section="$records"
 else
@@ -990,6 +1055,8 @@ $goal
 
 Recorded deterministic evidence (a record marked STALE was measured on different content):
 $evidence_section
+
+$evidence_note_section
 
 Diff against $base...HEAD:
 $diff_section
@@ -1028,6 +1095,8 @@ $goal
 Recorded deterministic evidence (each record is marked against the worktree you are reviewing;
 a record marked STALE was measured on different content and is not evidence about this one):
 $evidence_section
+
+$evidence_note_section
 
 Diff against $base...HEAD:
 $diff_section

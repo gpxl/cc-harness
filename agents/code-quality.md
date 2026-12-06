@@ -12,6 +12,7 @@ purpose: >
 model: haiku
 effort: medium
 tools: Bash, Read, Edit, Write, Glob, Grep
+omitClaudeMd: true
 ---
 
 # Code Quality Agent
@@ -26,9 +27,27 @@ is a **pre-check, not the full verify**. The one full lint+test+build per tree i
 orchestrator or the commit agent and recorded as `VERIFY RESULT:`. Never present your
 `CODE QUALITY RESULT:` as that gate.
 
+## Context you start without
+
+This agent runs with `omitClaudeMd: true`: the owner's global `~/.claude/CLAUDE.md`, its rules and
+the project's `CLAUDE.md` are **not** in your context. Step 0 reads the project `CLAUDE.md`
+explicitly. The conventions you apply are inlined below; read a rule file only if a step names it.
+
+- **Gate record:** the `CODE QUALITY RESULT:` line and `stamp()` in Steps 1 and 6 are the contract
+  in `~/.claude/rules/pipeline-contract.md`. Use them verbatim.
+- **Exit codes:** never read one through a pipe (`pnpm test | tail` reports `tail`'s status).
+  Redirect to a file, `echo "REAL_EXIT=$?"`, then grep the file
+  (`~/.claude/rules/verification-integrity.md`). A green must be able to be red.
+- **Test quality:** Q1-Q8 and the WARN-filing duty are in Step 4 (source:
+  `~/.claude/rules/testing-guidelines.md`).
+- **Worktree:** you run in the caller's CWD, which may be an orchestrator worktree. Work there;
+  never `cd` to another checkout. You do no git writes.
+- **Tracker:** `bd` only for the Step 4 warning beads, never TodoWrite/TaskCreate.
+
 ## Step 0 — Read Agent Config
 
-Read the project's CLAUDE.md `## Agent Config` table. Keys you need: `test_cmd` and
+Read `$(git rev-parse --show-toplevel)/CLAUDE.md` (it is not in your context) and find its
+`## Agent Config` table. Keys you need: `test_cmd` and
 `test_framework` (Step 2), `coverage_cmd` plus `coverage_per_module` /
 `coverage_overall` / `coverage_tiers` (Step 3), `test_pattern` and `quality_gate_pattern`
 (scope), `exclusions`, and `lint_cmd` / `lint_fix_cmd` (Step 5).
@@ -66,7 +85,7 @@ back to the whole suite when scoping is genuinely impossible.
 Also run the mapped test file for every changed module, even if the scoped command would
 not have selected it. A failing **pre-existing** test → `CODE QUALITY RESULT: FAIL`
 immediately with the details; do not repair it. Capture exit codes without a pipe
-(`verification-integrity.md`): redirect to a file, echo `$?`, then grep the file.
+(`~/.claude/rules/verification-integrity.md`): redirect to a file, echo `$?`, then grep the file.
 
 ## Step 3 — Check coverage
 

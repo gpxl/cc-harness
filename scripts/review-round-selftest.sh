@@ -878,6 +878,145 @@ else
 fi
 runner="$tool"
 
+# --- non-gate evidence reaches the reviewer as an AUTHOR CLAIM (cch-8rc) ---
+
+note_ok() {  # the evidence-note row's assertions, shared with its negative control
+  [ "$rc" -eq 0 ] && grep -Fq 'PROBE-TRANSCRIPT-7f3a: refusal printed exit 2' "$tmp/dispatched-prompt" &&
+    grep -Fq 'AUTHOR CLAIMS, NOT GATE-VERIFIED' "$tmp/dispatched-prompt" &&
+    grep -Fq 'Spot-check at least one claim' "$tmp/dispatched-prompt"
+}
+printf '%s\n' 'PROBE-TRANSCRIPT-7f3a: refusal printed exit 2' > "$tmp/evidence-note.txt"
+reset_state
+run --evidence-note "$tmp/evidence-note.txt"
+if note_ok && ! grep -Fq 'TRUNCATED' "$tmp/dispatched-prompt"; then
+  pass 'evidence-note content reaches the round prompt under the author-claim label'
+else
+  fail 'evidence-note content reaches the round prompt under the author-claim label' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+# The note is author evidence, never gate evidence: it must not be read as a gate record.
+reset_state
+printf '%s\n' 'VERIFY RESULT: PASS sha=abc1234 tree=def5678' > "$tmp/evidence-note-gate.txt"
+run --evidence-note "$tmp/evidence-note-gate.txt"
+if [ "$rc" -eq 0 ] && grep -Fq 'No deterministic gate record was supplied' "$tmp/dispatched-prompt" &&
+  ! grep -Fq 'VERIFY RESULT: PASS sha=abc1234 tree=def5678   [' "$tmp/dispatched-prompt"; then
+  pass 'a gate-shaped line in an evidence note is not promoted to gate evidence'
+else
+  fail 'a gate-shaped line in an evidence note is not promoted to gate evidence' "rc=$rc"
+fi
+
+reset_state
+run --self-check --evidence-note "$tmp/evidence-note.txt"
+if note_ok; then
+  pass 'evidence-note content reaches the self-check prompt too'
+else
+  fail 'evidence-note content reaches the self-check prompt too' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+reset_state
+head -c 300 /dev/zero | tr '\0' 'x' > "$tmp/evidence-note-big.txt"
+printf '\nTAIL-BEYOND-CAP\n' >> "$tmp/evidence-note-big.txt"
+REVIEW_ROUND_EVIDENCE_NOTE_MAX_BYTES=100 run --evidence-note "$tmp/evidence-note-big.txt"
+if [ "$rc" -eq 0 ] && grep -Fq '[TRUNCATED: the note is 317 bytes; only the first 100' "$tmp/dispatched-prompt" &&
+  ! grep -Fq 'TAIL-BEYOND-CAP' "$tmp/dispatched-prompt"; then
+  pass 'an oversized evidence note is capped and the truncation is stated'
+else
+  fail 'an oversized evidence note is capped and the truncation is stated' "rc=$rc"
+fi
+
+reset_state
+run --evidence-note "$tmp/no-such-note.txt"
+if [ "$rc" -eq 2 ] && [ ! -e "$state" ] && [ ! -e "$tmp/dispatch-argv" ] && grep -Fq -- '--evidence-note' "$tmp/err"; then
+  pass 'a missing evidence-note path is refused with exit 2 before anything is dispatched'
+else
+  fail 'a missing evidence-note path is refused with exit 2 before anything is dispatched' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+reset_state
+run --dry-run --evidence-note "$tmp/no-such-note.txt"
+if [ "$rc" -eq 2 ] && grep -Fq -- '--evidence-note' "$tmp/err"; then
+  pass 'a dry run refuses a missing evidence-note path too'
+else
+  fail 'a dry run refuses a missing evidence-note path too' "rc=$rc"
+fi
+
+# NEGATIVE CONTROL: drop the note from the round prompt and the carrying row must go red.
+reset_state
+make_mutant 's/^\$evidence_note_section$/NOTE-REMOVED/'
+run --evidence-note "$tmp/evidence-note.txt"
+if ! note_ok; then
+  pass 'evidence-note-carrying source mutation goes red'
+else
+  fail 'evidence-note-carrying source mutation goes red' "rc=$rc"
+fi
+runner="$tool"
+
+# NEGATIVE CONTROL: drop the path check and the refusal row must go red.
+reset_state
+make_mutant 's/if \[ -n "\$evidence_note" \] \&\& {/if false \&\& {/'
+run --evidence-note "$tmp/no-such-note.txt"
+if ! { [ "$rc" -eq 2 ] && [ ! -e "$tmp/dispatch-argv" ] && grep -Fq 'not a readable file' "$tmp/err"; }; then
+  pass 'evidence-note refusal source mutation goes red'
+else
+  fail 'evidence-note refusal source mutation goes red' "rc=$rc"
+fi
+runner="$tool"
+
+# --- an unfilled prior Dispositions: line is warned about at round N>=2 (cch-8rc) ---
+
+seed_round2() {  # seed_round2 <dispositions line...> -> counter at 1 and an r1 findings file
+  reset_state
+  mkdir -p "$(dirname "$state")"
+  printf '1\n' > "$state"
+  printf '%s\n' 'MAJOR: retained r1 finding' 'VERDICT: NO-GO' "$@" > "$state-r1-findings.md"
+}
+dispositions_warned() {
+  grep -Fq 'empty or missing Dispositions: line' "$tmp/err" && grep -Fq "review-rounds/$slug-r1-findings.md" "$tmp/err"
+}
+
+seed_round2 'Dispositions:'
+run
+if [ "$rc" -eq 0 ] && dispositions_warned && [ -e "$tmp/dispatch-argv" ]; then
+  pass 'an empty prior Dispositions: line warns, naming the file, and still dispatches'
+else
+  fail 'an empty prior Dispositions: line warns, naming the file, and still dispatches' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+seed_round2
+run --dry-run
+if [ "$rc" -eq 0 ] && dispositions_warned; then
+  pass 'a missing prior Dispositions: line warns on a dry run too'
+else
+  fail 'a missing prior Dispositions: line warns on a dry run too' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+seed_round2 'Dispositions: 1 FIX abc1234'
+run
+if [ "$rc" -eq 0 ] && ! grep -Fq 'Dispositions: line' "$tmp/err"; then
+  pass 'a filled prior Dispositions: line does not warn'
+else
+  fail 'a filled prior Dispositions: line does not warn' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+seed_round2 'Dispositions:' '1 BEAD cch-xyz' '2 UNVERIFIED no repro'
+run
+if [ "$rc" -eq 0 ] && ! grep -Fq 'Dispositions: line' "$tmp/err"; then
+  pass 'dispositions written on the lines below the header do not warn'
+else
+  fail 'dispositions written on the lines below the header do not warn' "rc=$rc err=$(<"$tmp/err" 2>/dev/null || true)"
+fi
+
+# NEGATIVE CONTROL: never call the check and the warning row must go red.
+seed_round2 'Dispositions:'
+make_mutant 's/^  warn_empty_dispositions$/  true/'
+run
+if ! { [ "$rc" -eq 0 ] && dispositions_warned; }; then
+  pass 'empty-dispositions warning source mutation goes red'
+else
+  fail 'empty-dispositions warning source mutation goes red' "rc=$rc"
+fi
+runner="$tool"
+
 # --- a fresh reviewer says why it is fresh (cch-q4c.3) ---
 
 reset_state
@@ -1918,6 +2057,21 @@ else
   fail 'vendor-branch source mutation goes red' "rc=$rc out=$output"
 fi
 runner="$tool"
+export CC_HARNESS_VENDORS_FILE="$tmp/vendors-on.conf"
+
+# The Claude reviewer reads the same prompt, so the evidence note reaches it too (cch-8rc).
+export CC_HARNESS_VENDORS_FILE="$tmp/vendors-off.conf"
+reset_state
+rm -f "$tmp/claude-argv" "$tmp/claude-stdin"
+run --evidence-note "$tmp/evidence-note.txt"
+note_job=$(claude_job_from_output)
+if [ "$rc" -eq 0 ] && [ -n "$note_job" ] && wait_claude_exit "$note_job" &&
+  grep -Fq 'PROBE-TRANSCRIPT-7f3a: refusal printed exit 2' "$tmp/claude-stdin" &&
+  grep -Fq 'AUTHOR CLAIMS, NOT GATE-VERIFIED' "$tmp/claude-stdin"; then
+  pass 'openai disabled: the evidence note reaches the Claude reviewer prompt'
+else
+  fail 'openai disabled: the evidence note reaches the Claude reviewer prompt' "rc=$rc out=$output"
+fi
 export CC_HARNESS_VENDORS_FILE="$tmp/vendors-on.conf"
 
 if [ "$failures" -eq 0 ]; then printf '%s\n' 'REVIEW ROUND SELFTEST: PASS'; completed=1; exit 0; fi

@@ -10,6 +10,7 @@ without dispatching or changing state.
 | `--bead <id>` | Take the acceptance criteria from that tracker item's `ACCEPTANCE CRITERIA` section |
 | `REVIEW_ROUND_ACCEPTANCE=...` | Supply the acceptance criteria directly, for a branch with no tracker item |
 | `--evidence-file <path>` | Carry the `VERIFY RESULT:` / `CODE QUALITY RESULT:` lines from that file into the prompt |
+| `--evidence-note <path>` | Inline non-gate evidence (probe transcripts, manual checks) into the prompt — round and self-check, Codex and Claude reviewer alike — under a section labelled AUTHOR CLAIMS, NOT GATE-VERIFIED that tells the reviewer to spot-check rather than trust it. Capped at `REVIEW_ROUND_EVIDENCE_NOTE_MAX_BYTES` (default 12000) with the truncation stated; a missing or unreadable path is refused with exit 2 before anything is written. `--evidence-file` is unchanged and still forwards gate lines only |
 | `--scope-changed "<words>"` | Declare that the branch grew, archiving the prior rounds and restarting the budget |
 | `--acceptance-reworded "<words>"` | Declare that only the wording of the acceptance text changed — same commits, same criteria; the round counter is kept |
 | `--user-approved "<words>"` | The owner's words authorising a round beyond three |
@@ -109,6 +110,10 @@ sanctioned resume-by-id ever appears, prefer it.
 
 `--collect <job-id> [--round <k>]` extracts final BLOCKER, MAJOR, MINOR, NIT, and VERDICT lines
 from a job log into that round's findings file. It adds a `Dispositions:` stub and is idempotent.
+Fill that stub before the next round — on the same line or on lines below it, one entry per finding
+(`FIX <sha>` / `BEAD <id>` / `UNVERIFIED <reason>`). Dispatching round N≥2 while any prior round's
+findings file has an empty or missing `Dispositions:` line prints a warning naming the file; it does
+not refuse.
 `--adopt <round> <job-id>` recovers an uncounted launch by recording its nondecreasing round, job,
 and reviewer thread from the job record.
 
