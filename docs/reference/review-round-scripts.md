@@ -67,6 +67,28 @@ Absent gate evidence is **not** a refusal — a branch can legitimately be revie
 record exists — but the prompt then says so plainly and tells the reviewer to treat verification
 claims in the diff as unverified.
 
+## The Claude reviewer runs isolated from the user's setup
+
+While vendor `openai` is disabled, a round runs on a headless `claude -p` reviewer instead
+(`launch_claude_review`), with `--tools Read,Grep,Glob` and the same tools as `--allowed-tools`.
+By default that process would inherit everything in the user's Claude Code setup, and most of it is
+dead weight for a reviewer that can only read files. So it also passes:
+
+| Flag | Drops | Why |
+|---|---|---|
+| `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` | Every MCP server: user, project, plugin, and claude.ai connectors | On 2026-12-06, in a Swift iOS app repo, the tool definitions alone brought the request to about 1,005,898 tokens against a 1,000,000 limit. The run exited 1 with "Prompt is too long" before it read a single file |
+| `--settings '{"disableAllHooks":true}'` | Settings and plugin hooks | A SessionStart `bd prime` alone added about 1.9k tokens (measured). The remaining hooks match Bash, ExitPlanMode and Edit/Write, none of which the reviewer can call |
+
+Skills need no flag. With no Skill tool the CLI sends no skill listing: adding
+`--disable-slash-commands` measured no change. Two things are deliberately left alone:
+
+- **CLAUDE.md discovery stays on.** The project's own rules are useful review context.
+- **`--bare` is not used.** It would trim further, but it never reads OAuth or keychain
+  credentials, so a reviewer signed in with a subscription could not authenticate.
+
+`review-round-selftest.sh` asserts these flags in the argv its stub `claude` records. Removing any one
+of them turns that row red.
+
 ## The reviewer thread cannot be resumed on demand
 
 `rules/branch-completion-review.md` asks rounds 2 and 3 to resume the round-1 reviewer. The plugin
