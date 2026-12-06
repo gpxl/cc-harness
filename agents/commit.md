@@ -516,7 +516,9 @@ EOF
 ## Hard Constraints
 
 - **Do not** force-push. Ever.
-- **Do not** amend previous commits.
+- **Do not** amend a commit that is already pushed, or one this run did not create. The only
+  amend allowed is Step 8's: an unpushed commit this run just made, to fix an attribution or
+  name-hygiene hit before the first push.
 - **Do not** push if tests, lint, or build fail.
 - **Do not** commit files containing secrets (`.env`, credentials, tokens).
 - **Do not** use `git add -A` or `git add .` — always stage specific files.
