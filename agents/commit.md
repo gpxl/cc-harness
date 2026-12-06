@@ -218,9 +218,11 @@ Capture `BRANCH=$CURRENT_BRANCH` and proceed to Step 2. Do **not**
 # orchestrator skipped the branch-guard hook upstream.
 git status --short
 
-# Derive a branch name from the dominant change. Use the branch_pattern
-# from Agent Config (e.g. `claude/<description>`).
-BRANCH="claude/<short-kebab-description>"
+# Derive a branch name from the dominant change: Agent Config's branch_pattern
+# (e.g. `<type>/<description>` -> `fix/guard-empty-tier`); with no pattern, the
+# nearest precedent in `git branch -r --sort=-committerdate | head -20`.
+# Never a user, agent, vendor or model namespace (no `claude/`, `codex/`, ...).
+BRANCH="<type>/<short-kebab-description>"
 git fetch origin "$CURRENT_BRANCH" --quiet
 git checkout -b "$BRANCH" "origin/$CURRENT_BRANCH"
 ```
@@ -405,7 +407,7 @@ unpushed at this point, so no history is rewritten on the remote) and re-run the
 
 Then run the name-hygiene check on the outgoing commits. A commit message is as public as a file,
 and a squash-merge body is published verbatim — a real client, project, ticket or feature name in
-one costs a history rewrite to remove (`rules/public-surface-hygiene.md`):
+one costs a history rewrite to remove (`~/.claude/rules/public-surface-hygiene.md`):
 
 ```bash
 INTEGRATION_REF=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || {
@@ -415,7 +417,8 @@ INTEGRATION_REF=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || 
 scripts/name-hygiene.sh --quiet --range "$INTEGRATION_REF..HEAD" # if shipped; exit 1 names a hit
 ```
 
-A hit is `COMMIT RESULT: FAIL`. Substitute the pseudonym and amend — never add the name to an
+A hit is `COMMIT RESULT: FAIL`. Substitute the purpose-based pseudonym from
+`~/.claude/private/project-pseudonyms.md` and amend — never add the name to an
 allowlist to get past the check.
 
 The pull-request title and body are scanned too, but in Step 10 where they actually exist — see
@@ -473,6 +476,10 @@ is equally a `COMMIT RESULT: FAIL` — an instrument that could not look must ne
 Rewrite the title or body and re-run. On the paths that merge through
 `scripts/trusted-pr-merge.sh` the wrapper checks this again at merge time; on the plain
 `gh pr merge` path this is the only check.
+
+Default body below — **only when the repository has no PR template**; otherwise fill the template
+(§ Context you start without). Base: `--base <integration branch>` unless the orchestrator names
+another.
 
 ```bash
 gh pr create --title "<PR title>" --body "$(cat <<'EOF'
