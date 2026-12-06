@@ -1586,6 +1586,23 @@ else
     "rc=$rc out=$output err=$(<"$tmp/err") argv=$(tr '\n' ' ' < "$tmp/claude-argv" 2>/dev/null || true)"
 fi
 
+# The headless reviewer must not inherit the user's MCP servers or hooks: one run in a Swift iOS app
+# repo loaded every MCP server and overflowed a 1M-token context before reading a file. Checked on the
+# argv of the run above, so the flags are proven to reach the binary, not just to appear in the script.
+claude_isolated_ok() {
+  [ -s "$tmp/claude-argv" ] &&
+    grep -qx -- '--strict-mcp-config' "$tmp/claude-argv" &&
+    grep -A1 -x -- '--mcp-config' "$tmp/claude-argv" | grep -qx '{"mcpServers":{}}' &&
+    grep -A1 -x -- '--settings' "$tmp/claude-argv" | grep -qx '{"disableAllHooks":true}' &&
+    grep -A1 -x -- '--allowed-tools' "$tmp/claude-argv" | grep -qx 'Read,Grep,Glob'
+}
+if claude_isolated_ok; then
+  pass 'Claude path: the reviewer runs with no MCP servers and no hooks (strict MCP config, hooks disabled)'
+else
+  fail 'Claude path: the reviewer runs with no MCP servers and no hooks (strict MCP config, hooks disabled)' \
+    "argv=$(tr '\n' ' ' < "$tmp/claude-argv" 2>/dev/null || true)"
+fi
+
 # Same refusal rules as the Codex path: round 2 with round 1 uncollected is a hole in the record.
 run
 if [ "$rc" -eq 1 ] && grep -Fq 'no findings recorded for round(s) 1' "$tmp/err" && [ "$(<"$state")" = 1 ]; then

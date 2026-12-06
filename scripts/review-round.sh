@@ -3,7 +3,7 @@
 #
 # Reviewer vendor (cch-pam). The round goes to Codex while vendor 'openai' is enabled
 # (hooks/vendors.sh, `vendor_enabled openai`). While it is disabled the SAME prompt, budget and
-# refusals run on a headless Claude reviewer instead: `claude -p` with only Read/Grep/Glob, model
+# refusals run on a headless Claude reviewer instead: `claude -p` with only Read/Grep/Glob and no MCP servers or hooks, model
 # ${REVIEW_ROUND_CLAUDE_MODEL:-claude-opus-5-5} at effort ${REVIEW_ROUND_CLAUDE_EFFORT:-medium},
 # backgrounded under <git-common-dir>/review-rounds/claude-jobs/<job-id>.{prompt,log,out,err,pid,exit,json}.
 # Its job ids start with `claude-`, and --collect/--adopt accept them like a Codex job id. Every
@@ -1132,6 +1132,12 @@ fi
 # caller's Bash timeout. Its log carries a `Final output:` section in the shape --collect already
 # parses, written only once the CLI exits 0 with output, and the exit status lands in <id>.exit
 # atomically — so "still running", "failed" and "orphaned" stay distinguishable.
+# It inherits nothing from the user's setup that it cannot use: --strict-mcp-config with an empty
+# --mcp-config drops every MCP server (claude.ai connectors and plugin servers included) — one run
+# loaded them all and failed "Prompt is too long" at ~1,005,898 of 1,000,000 tokens before reading a
+# file — and disableAllHooks drops hooks such as a SessionStart `bd prime` (~1.9k tokens measured).
+# Skills need no flag: with only Read/Grep/Glob there is no Skill tool, and no listing is sent.
+# CLAUDE.md auto-discovery is kept on purpose: the project's own rules are review context.
 launch_claude_review() {  # sets job_id, log_file, wait_command
   local worker_pid  # job_id and job_base were allocated with the diff file, before the prompt
   cp "$prompt_file" "$job_base.prompt"
@@ -1145,6 +1151,7 @@ launch_claude_review() {  # sets job_id, log_file, wait_command
     printf "[%s] Claude reviewer started: model=%s effort=%s tools=Read,Grep,Glob\n" "$(now)" "$model" "$effort" >> "$base.log"
     cd "$workdir" || exit 1
     "$bin" -p "$@" --tools Read,Grep,Glob --allowed-tools Read,Grep,Glob \
+      --strict-mcp-config --mcp-config "{\"mcpServers\":{}}" --settings "{\"disableAllHooks\":true}" \
       --permission-mode dontAsk --no-session-persistence --output-format text \
       < "$base.prompt" > "$base.out" 2> "$base.err"
     rc=$?
