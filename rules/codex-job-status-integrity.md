@@ -2,7 +2,6 @@
 paths:
   - "**/*codex*"
   - "**/*codex*/**"
-  - "**/review-round*"
 ---
 # Codex Background-Job Status Integrity
 
