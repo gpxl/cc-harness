@@ -8,6 +8,7 @@ purpose: >
 model: haiku
 effort: low
 tools: Read
+omitClaudeMd: true
 ---
 
 # PR Monitor (retired)

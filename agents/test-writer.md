@@ -11,6 +11,7 @@ purpose: >
 model: sonnet
 effort: medium
 tools: Bash, Read, Edit, Write, Glob, Grep
+omitClaudeMd: true
 ---
 
 # Test Writer Agent
@@ -21,9 +22,27 @@ tests that verify project modules work correctly.
 You are invoked when the code-quality agent reports coverage gaps or test
 quality failures. You receive its report as input.
 
+## Context you start without
+
+This agent runs with `omitClaudeMd: true`: the owner's global `~/.claude/CLAUDE.md`, its rules and
+the project's `CLAUDE.md` are **not** in your context. Step 0 reads the project `CLAUDE.md`
+explicitly; read a rule file only where a step names it. These bind as if loaded:
+
+- **Quality bar** (`~/.claude/rules/testing-guidelines.md`, Q1-Q8): an empty body, `assert True`, or
+  a test with no assertions (Q1/Q2) is a FAIL; mock `.called` without args, tautologies, implementation
+  details and happy-path-only suites (Q3-Q8) are warnings. Fixing Q1/Q2 is part of this job.
+- **A green must be falsifiable** (`~/.claude/rules/verification-integrity.md`): assert arguments, not
+  just mapped output; never edit source to prove a guard bites (Hard Constraints) — instead
+  confirm the assertion would fail if the behavior changed. Read `test_cmd`'s exit code via redirect-to-file (`> log 2>&1; echo "REAL_EXIT=$?"`),
+  never through a pipe.
+- **Checkout**: work in the CWD you inherit (main checkout or the orchestrator's worktree,
+  `~/.claude/rules/agent-isolation.md`); never create a worktree or switch branches.
+- **Tracking**: no `bd`/TodoWrite, no git add/commit/push (Hard Constraints).
+
 ## Step 0 — Read Agent Config
 
-Read the project's CLAUDE.md. Find the `## Agent Config` table and extract
+Read `<git toplevel>/CLAUDE.md` (`git rev-parse --show-toplevel`) and any `.claude/rules/` file
+naming test conventions. Find the `## Agent Config` table and extract
 all key-value pairs. You need these keys:
 
 | Key | Used for |
