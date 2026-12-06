@@ -125,6 +125,165 @@ ordering:
 
 ---
 
+### Evidence and rationale moved out of the rule (2026-12-06, cch-zrs)
+
+The rule loads on every source-tree edit, so its measurements and history now live here; the rule
+keeps the triggers, the procedure and the refusals. Text below is moved verbatim, except the Stage 2 measurement, NO-GO loop and cost-and-ordering bullets, which are condensed.
+
+#### Why the trigger must be machine-checked
+
+The previous trigger was diff size, and the stage still ran on only **10 of 39 eligible branches
+(26%)** — branches of 1,345 to 7,465 lines that plainly cleared a numeric threshold and were skipped
+anyway. Diff size did not cause that; living in prose did. A number is the *easiest* possible trigger
+to comply with, so narrowing the scope to risk classes — a judgement call, made by the author, the
+party this rule exists to second-guess — can only lower coverage further unless something mechanical
+asks the question. Narrowing scope and leaving the check advisory is the one combination that makes
+this change a net loss.
+
+The class-1 grep: `-U0` plus the `^[+-]` filter keeps it to added and removed lines — without them,
+unchanged context counts and a UI-only commit reports 53 hits. `\bactor\b` is anchored on purpose:
+unanchored `actor` matches `factory` and `refactor`, and fired on a prose line in the first draft of
+the rule.
+
+#### Why these classes
+
+Measured over 43 PRs on one project (AudioApp, a native macOS/Swift audio app, 2026-08-17 → 08-24; 39 cleared the old size gate).
+
+**Every BLOCKER, and every MAJOR the audit classified, that Stage 2 *produced* in the window came
+from one of these surfaces.** That wording is deliberate and the limit matters: Stage 2 ran on 10 of 39 eligible
+branches, so this describes **the reviewed quarter**, not the population. The other 29 branches
+contribute no findings *by construction*, and "that branch produced no BLOCKER" is not a
+measurement when nothing looked — `verification-integrity.md` §"Instruments must distinguish
+healthy from not looking" applies to this table as much as to anything else.
+
+What keeps the classes standing despite the sampling problem is a second, independent set: the
+same window's **9 post-merge escapes**, found by gates and users rather than by Stage 2, fall in
+classes 1 and 3 (a `requestStop()` with zero call sites — cancellation; three uitest regressions —
+check integrity). Consistent, but consistency is not a second sample. Treat the classes as
+well-evidenced for correctness-critical surfaces and **provisional at the edges** — if escapes rise
+above this window's baseline of 9 post-merge escapes over 43 PRs, widen the classes before
+touching anything else.
+
+| Finding | Class |
+|---|---|
+| `disconnect()` cancelled asynchronously then emptied the queue synchronously — a half-written export folder that looks finished in Finder, plus a stale handle that would later delete the *wrong* track's folder | 1 lifetime/ordering |
+| A validation run in `Task.detached` (which does not inherit cancellation) landed the first job's late verdict on the second job's row | 1 lifetime/ordering |
+| An export path bypassed its own record-writer, so the index was never written — dig a crate, quit, come back empty. Had been live on `main` for two days | 2 persistence |
+| Provenance was never populated in production: three navigation links dead for 100% of real exports (MAJOR, not BLOCKER) | 2 persistence |
+| A stored loop range was clamped at load before the tempo arrived, silently narrowing it | 2 persistence |
+| A target was in the gate's *trigger* list but not in the scanner's own target list — the stage fired, scanned zero files, and printed PASS. Four such gates, including one that had never built the second app product at all | 3 check integrity |
+
+**Classes 1 and 4 additionally carry the founding incident** — a different project and a different
+stack, which is the point: this rule is global and the 43-PR window is one Swift app. From the
+founding entry above (2026-08-06, AudioWebsite, a CMS-backed marketing web app,
+`feat/slide-in-demo-cta`):
+
+| Finding | Class |
+|---|---|
+| An exit-intent listener registered in the root layout survived client-side navigations, firing the modal on pages that never opted in (the BLOCKER) | 1 lifetime |
+| A live third-party script's gating was changed with no disclosure in the branch inventory | 4 external surface |
+| A "these two never co-occur" invariant held only while the CMS kept behaving — nothing enforced it | 4 external surface |
+
+That branch read as *pure UI and copy* under any size- or path-based trigger, which is exactly how
+it reached review unclassified. Under the five classes it now triggers three ways: CMS-managed
+content (4), a root-layout listener outliving navigation (1), and a once-per-session storage token
+(2). Class 4 is the class that closes that gap — do not delete it for want of a row in the AudioApp
+table, because its evidence is here, not there.
+
+The counter-evidence, which is why the trigger is not simply "everything": roughly **40% of Stage
+2's findings by count were doc/comment minors**, and the pure-UI and pure-copy branches it did
+review yielded no BLOCKER — while the project's hands-on pass found 7 real user-facing defects on
+those same surfaces in four days. The two reviews have different yields on different surfaces.
+Narrowing this trigger buys back the budget that makes running it on 100% of the branches that
+*do* owe it affordable, which is the trade — not a saving.
+
+#### Stage 1 demotion (2026-08-24)
+
+State the reason precisely, because the obvious phrasing is a category
+error: over the same 43-PR window Stage 1 had **zero measured correctness yield**, and its
+**maintainability yield was not measured at all**. It is defined by its own step 4 as a
+*zero-behaviour-change* pass — judging it by defects-found asks it for something it was never
+designed to produce, and four days cannot see the horizon on which duplication becomes divergent
+clones. What the window does show is a cost: on one branch the pass **injected** a defect, swapping
+a passing text run for a captioned badge measuring 3.03:1 in dark — a WCAG 1.4.3 AA failure on the
+appearance that product ships by default, caught by the hands-on HIG checklist and by nothing else.
+Its one demonstrated yield was 8 duplication sites on the founding branch, authored by
+clone-the-sibling — hence the fan-out trigger.
+
+Standing tension, deliberately left visible: `parallel-authoring.md` actively *encourages* the
+clone-the-sibling authoring that manufactures this debt. If a project leans on fan-out, the trigger
+will fire often, and that is correct.
+
+#### Why the self-check exists
+
+First deliveries reach round 1 with no adversarial pass at all, and round 1 then
+spends itself on defects the author could have found. Measured 2026-09-16 — one repo's R1 returned
+five MAJORs including a concurrency test that could not fail; another's returned four, every one of
+them the "this check cannot go red" class.
+
+#### What the `/codex:rescue` review route rests on
+
+Stated exactly: (i) the plugin's agent contract (`skills/codex-cli-runtime`, line 24) says to omit
+`--write` when the user "only wants review, diagnosis, or research without edits" — a flag rule that
+presupposes review-shaped `task` requests, not a routing instruction; its routing line (18:
+"diagnosis, planning, research, and explicit fix requests") does not list review; (ii) `task` is not
+one of the subcommands the contract bars (`review`, `adversarial-review`, `status`, `result`,
+`cancel`), and it runs the caller's own prompt rather than re-entering the flagged review template;
+(iii) a user decision on 2026-09-03. An inference the user chose to stand behind, not a documented
+instruction. The Claude-subagent fallback, measured 2026-09-03, produced two NO-GOs with real MAJORs
+on the rule's own branch, so it is a fallback on cost, not on quality. Cross-vendor parity with a
+Codex-authored branch is assumed, not verified.
+
+#### Stage 2 prompt and output measurements
+
+- **R2+ calibration** is partly machine-checked since 2026-09-17: `review-round-selftest.sh` asserts
+  on the dispatched prompt that the classification line, the anti-manufacture sentence and the POLISH
+  cap are sent, and that the sentence is withheld at R1. The `dig_deeper_nudge` clause is not checked:
+  the nudge lives in the prompting skill, not in `review-round.sh`. The checked half exists because
+  for four branches the row was mandated and the script sent none of it: R1 and R2 alike got a bare
+  classify-and-ship line, so every reviewer carried the dig-deeper posture and none carried the
+  sentence restraining it.
+- **POLISH cap**: measured 2026-09-17, 37 of 59 findings across four branches were MINOR/NIT and every
+  open backlog item was review-spawned, so an unbounded polish list is backlog nobody reads.
+- **Coverage map**: measured 2026-09-16, round 3 of the 6-round branch found five defects in files
+  unchanged since round 2, and round 5's finding had been present since round 2 — each fresh reviewer
+  sampled a different third of the diff and nothing carried the gaps forward.
+
+#### NO-GO loop measurements
+
+- **Per-scope budget**: the 6-round branch measured on 2026-09-16 carried six tracker items, and its
+  reviewed diff went 856 → 6,685 → 9,339 lines while the counter climbed as though nothing had
+  changed (rounds per branch then ran at a median of 3 against a target of ≤2).
+- **Blind dispatch**: the acceptance-criteria and missing-findings-file refusals were silent
+  placeholders until 2026-09-16, and both rendered on every round of the 6-round branch.
+- **Fresh reviewers**: openai-codex 1.0.6 `executeTaskRun`; measured 6 of 6 rounds fresh.
+- **Fix-round template**: on the branch measured 2026-09-16, round 3's fix built a mechanism, rounds 4
+  and 5 each found a *different* defect inside it, one fix shipped with a test pinning the behaviour
+  its finding called wrong, and round 6 returned GO in one minute once it asked whether the mechanism
+  should be restructured instead of patched a third time. Telling the fixer the remaining budget is
+  banned because the fixer can neither see nor spend it and answers the pressure by widening its own
+  scope.
+- **UNVERIFIED**: the fabricated BLOCKER on AudioApp PR #10 (2026-09-04) is the standing
+  counterexample.
+- **Ack line**: until it was wired up the merge rested on the orchestrator's own report of its own
+  review, which is the same shape of evidence the rule refuses everywhere else.
+
+#### Cost and ordering (2026-09-03)
+
+Settled after a project asked whether the stage and the code-quality gate were redundant, whether to
+reorder them, or to move the adversary in front of the task.
+
+- **Redundant with code-quality / verify?** No. Those are lint, typecheck, tests — deterministic. The
+  stage's one founding BLOCKER was an *omission* after every gate was green.
+- **Order**: cheap, falsifiable checks before an expensive model read is fail-fast, and a NO-GO costs
+  the same number of adversary runs wherever the commit sits. Committing first also makes the
+  reviewed diff exactly `origin/<integration>...HEAD`.
+- **Rounds**: measured 2026-09-04, 12-round and 4-round chains, blockers diverging 4→9→6
+  (`docs/retrospectives/2026-09-05-codex-integration-and-review-loops.md`).
+- **One pass per branch**: the overlap between the Codex stop-time gate, `/codex:review` and Stage 2
+  is assessed, not measured — the stop-gate has one recorded catch (a reap-while-running bug) and
+  reviews at the stop that introduced a defect rather than at branch end.
+
 ## agent-isolation
 
 AudioWebsite had two collisions on 2026-08-10:

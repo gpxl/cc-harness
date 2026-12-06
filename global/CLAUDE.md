@@ -6,30 +6,30 @@ Always consult documentation index and project files rather than relying on trai
 ## Documentation Index
 
 ```
-[Rules]|root: ~/.claude/rules/ → symlinked from ~/projects/cc-harness/rules/ (single source of truth; edits follow cc-harness branch+commit-agent pipeline). Project rules live in each project's own .claude/rules/. Incidents behind each rule: cc-harness docs/reference/ (never loaded)
+[Rules]|root: ~/.claude/rules/ → symlinked from ~/projects/cc-harness/rules/ (edit via the cc-harness pipeline). Project rules: each project's .claude/rules/. Incidents and evidence: cc-harness docs/reference/ (never loaded)
 |Always loaded:
-|agent-enforcement.md: Agent pipeline is MANDATORY — never manual git add/commit/push; code-quality agent is skipped when `quality_gate_pattern` is `(none)` — `verify_cmd` → `VERIFY RESULT:` is the whole gate
-|pipeline-contract.md: Gate once per working tree — `VERIFY RESULT: PASS sha= tree=` / `CODE QUALITY RESULT:` formats, consume don't re-run, small-diff fast path
-|branch-discipline.md: Feature-branch-first — never commit on main/master, branch BEFORE first edit
-|testing-guidelines.md: Universal test quality (Q1-Q8), test types, session close protocol
-|verification-integrity.md: Never read a gate's exit code through a pipe (`cmd | tail` returns tail's status); a green must be able to be red
-|agent-purpose-statements.md: Purpose statement pattern for agents, skills, and manual orchestration
-|public-surface-hygiene.md: Never write a real client/project/ticket/feature name on a public surface — files, commit messages, PR bodies, tracker text; substitute the purpose-based pseudonym from `~/.claude/private/project-pseudonyms.md`; enforced by `scripts/name-hygiene.sh` in the gate
+|agent-enforcement.md: Agent pipeline is MANDATORY — never manual git add/commit/push; `quality_gate_pattern: (none)` → `verify_cmd` is the whole gate
+|pipeline-contract.md: Gate once per working tree — `VERIFY RESULT:` / `CODE QUALITY RESULT:` formats; consume, don't re-run
+|branch-discipline.md: Feature-branch-first — branch BEFORE first edit, never commit on main/master
+|testing-guidelines.md: Test quality (Q1-Q8), test types, session close protocol
+|verification-integrity.md: Never read a gate's exit code through a pipe; a green must be able to be red
+|agent-purpose-statements.md: Purpose statements for agents, skills, manual orchestration
+|public-surface-hygiene.md: No real client/project/ticket/feature name on any public surface — use `~/.claude/private/project-pseudonyms.md`
 |Path-scoped (load only on a matching file; Read directly if needed elsewhere):
-|claude-md-project-templates.md: NEVER lists + autonomy tiers templates; `verify_cmd`; project files reference global rules and carry parameters only — CLAUDE.md, .claude/rules
+|claude-md-project-templates.md: Project CLAUDE.md templates; project files carry parameters, never restate global rules — CLAUDE.md, .claude/rules
 |memory-discipline.md: Memory exclusions + recall-time verification — memory dirs, MEMORY.md
 |agent-isolation.md: Worktree isolation for parallel pipelines — .claude/{skills,agents,rules}, *worktree*
-|parallel-authoring.md: Fan out sub-agents for independent additive work; gate once; `elapsed/budget` time signal for a lead model (advisory, never thins verification) — same scope
-|branch-completion-review.md: Adversarial GO/NO-GO, triggered by RISK CLASS not diff size (lifetime/cancellation · persistence/format · integrity of a check OR the policy behind it, incl. that rule itself · trusted external surface · real-time/hardware); NO-GO loops converge by fixing the CLASS (name it, sweep siblings) and consolidating into one shared predicate/boundary + table-driven truth-table test before round 3, never per-repro patching; secrets via allowlisted fields only, never scrub-and-leak; trigger must be machine-checked where a gate exists; refactor pass demoted to optional, triggered by fan-out authoring; adversary runs on Codex via `/codex:rescue` read-only (the `/codex:adversarial-review` slash command is user-typed only; never `codex.sh adversarial-review` from an agent), Claude subagent as fallback; ONE review pass per branch — when the branch-completion trigger fires, Stage 2 wins and the stop-gate stays off in that workspace; project files reference, never restate — source trees (src/app/apps/packages/lib/Sources), .claude/{skills,rules}, .github
-|peer-session-coordination.md: Message peer sessions directly, scoped by what is shared (same repo → full protocol; same machine → resource notices only; shared dependency → one collision check); notices not essays; never route through the user — source trees, .claude/{skills,agents,rules}, *worktree*
+|parallel-authoring.md: Fan out sub-agents for independent additive work; gate once — same scope
+|branch-completion-review.md: Adversarial GO/NO-GO by RISK CLASS, 3-round budget, `REVIEW ACK:` line — source trees, scripts, rules, .claude/{skills,rules}, .github
+|peer-session-coordination.md: Message peer sessions directly, scoped by what is shared — source trees, .claude/{skills,agents,rules}, *worktree*
 |windowed-gate-serialization.md: Serialize window-opening gates across parallel agents — GUI/UI-test paths
-|client-handoff.md: Client deliverable repos — what ships vs stays (hand-over table), private registry + terms file, `scripts/handoff-scan.sh` (all refs, messages, PR text + edit history, `.fig`) with a pre-push guard, review ack to a local ledger never the PR body, deleting edited revisions, sign-off — *handoff*, *deliverable*, *.fig
+|client-handoff.md: Client deliverable repos — what ships vs stays, `scripts/handoff-scan.sh`, ack to a local ledger — *handoff*, *deliverable*, *.fig
 |computer-control-release.md: Hand back interactive control when active use ends — GUI paths, .claude/{skills,agents}
-|unattended-runs.md: A text-only end of turn in an unattended run is a report, not completion — continue with the open items named, cap at 2–3 automatic continuations, running background work means not done; standing no-early-stop paragraph for unattended prompts only — .claude/{skills,agents,rules}, *worktree*
-|native-codex-routing.md: Shared native Codex roles and project adoption checks; use `harness_*` roles without copying model defaults — AGENTS.md, .codex/**
-|codex-job-status-integrity.md: `unknown`/`orphaned` on a backgrounded Codex job is an integrity incident, not a pending result — inspect log/git diff/threadId before claiming completion or rerunning — `**/*codex*`, `**/*codex*/**` (scripts/codex*, .codex/, the plugin dir), `**/review-round*`; not triggered by a Bash dispatch, so Read before dispatching or waiting on a background Codex job
-|codex-dispatch-protocol.md: The wrapper is not the job — liveness = worker PID + log under the per-workspace state dir; status is per-session/per-`--cwd`; verify placement at dispatch; wait via `codex-wait.sh` PID bridge (one wake, never polling); written cancellation criteria; prompt-side completion contracts; broker housekeeping — same scope
-|model-routing-codex.md: Codex-first mechanics split out of § Model Routing — dispatch table, review routes, what stays in Claude, context hygiene, fallback/readiness rules, escalation scoping, model slugs; applies only while `openai` is enabled — `**/*codex*`, `**/*codex*/**`, `**/review-round*`, `**/hooks/*model-routing*`, `**/hooks/vendors*`; Read before the session's first delegation when `openai` is enabled
+|unattended-runs.md: A text-only turn end in an unattended run is a report, not completion — .claude/{skills,agents,rules}, *worktree*
+|native-codex-routing.md: Shared native Codex `harness_*` roles and project adoption — AGENTS.md, .codex/**
+|codex-job-status-integrity.md: `unknown`/`orphaned` Codex job = integrity incident — `**/*codex*`; Read before waiting on a background Codex job
+|codex-dispatch-protocol.md: Codex job liveness, placement, `codex-wait.sh` PID bridge, cancellation — `**/*codex*`; Read before dispatching
+|model-routing-codex.md: Codex-first mechanics, only while `openai` is enabled — `**/*codex*`, `**/hooks/{*model-routing*,vendors*}`; Read before the first delegation
 
 [Scripts]|root: .claude/scripts/
 |git-snapshot: Structured git state (branch, status, log, diff) as JSON — replaces 2-3 git Bash calls
@@ -45,7 +45,7 @@ Always consult documentation index and project files rather than relying on trai
 |vendor-state.sh: SessionStart hook — when a vendor is disabled, states it and the primary route up front, so the state is already in context; silent when all are enabled or the config is unreadable
 
 [Beads]|binary: bd (in PATH) — see Task Management below
-|session-start: run bd prime if .beads/ exists (prints the full command reference)
+|session-start: run `bd prime` when .beads/ exists, unless its output is already in context (a SessionStart hook from `bd setup claude` runs it in Claude Code; native Codex has no hook)
 |persistence: bd close writes immediately — no flush at session end (`bd sync` no longer exists; bd backup for snapshots, bd export for JSONL migration)
 
 [Skills]|root: ~/.claude/skills/ (SKILL.md format; legacy commands/ migrated to skills/)
@@ -60,11 +60,7 @@ Always consult documentation index and project files rather than relying on trai
 |manage: loadout link/unlink/sync/status
 |scan: loadout scan (suggest after adding new deps/frameworks)
 
-[Codex]|plugin: openai-codex/codex (OpenAI models) — see Model Routing below; usable only while vendor `openai` is enabled (§ Vendor switch)
-|root: ~/.claude/plugins/cache/openai-codex/codex/<version>/ (= ${CLAUDE_PLUGIN_ROOT} inside the plugin)
-|delegate: /codex:rescue [--model <slug>] [--effort none|minimal|low|medium|high|xhigh] [--background|--wait] [--resume|--fresh] <task>
-|readiness: /codex:setup, or `node "$CODEX_PLUGIN/scripts/codex-companion.mjs" setup --json` → "ready": true
-|models: `~/.codex/models_cache.json` LAGS — check its `client_version` against `codex --version`; the host's live roster wins (see `rules/model-routing-codex.md`). User default in ~/.codex/config.toml
+[Codex]|plugin: openai-codex/codex — only while vendor `openai` is enabled; delegate with `/codex:rescue`; root, readiness, model slugs: `rules/model-routing-codex.md`
 [Native Codex]|global instructions: ~/.codex/AGENTS.md → cc-harness/global/CLAUDE.md; generated named roles: ~/.codex/agents/harness_*.toml
 |health: `scripts/sync-codex-agents.sh --check`; `scripts/codex-routing-check.sh [--project <repo>]`
 ```
@@ -100,7 +96,7 @@ Before creating, renaming, pushing, or opening a pull request in **every** proje
 
 | Phase | Action |
 |-------|--------|
-| Session start | Run `bd prime` if `.beads/` exists in project |
+| Session start | Run `bd prime` if `.beads/` exists and its output is not already in context |
 | Plan | `bd create` issue BEFORE writing code — with `--acceptance="<what done means>"` whenever the work will reach branch-completion review, because that text is the reviewer's scope boundary and `review-round.sh` refuses to dispatch without it |
 | Claim | `bd update <id> --status=in_progress` when starting |
 | **Branch** | **If on `main`/`master`/`trunk`/`develop`, create a feature branch that follows the repository's current naming convention off `origin/<integration>` BEFORE first edit (for example, `git checkout -b feat/WEB-2823-<desc> origin/main`). Never commit on the integration branch. See `branch-discipline.md`.** |
